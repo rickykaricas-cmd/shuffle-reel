@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shuffle Reel">
+<meta name="theme-color" content="#111014">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Shuffle Reel</title>
+<style>
+:root{--bg:#111014;--ink:#f4f1f8;--dim:#a49fb0;--acc:#ff4d5e;--card:#1d1a24;--line:#2e2a38;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.hide{display:none!important}
+
+/* feed */
+#stage{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#card{position:absolute;inset:0;will-change:transform}
+#card.anim{transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+#stage.fill video{object-fit:cover}
+.top{position:absolute;left:0;right:0;top:0;padding:calc(var(--st) + 10px) 14px 30px;display:flex;gap:8px;
+  align-items:center;background:linear-gradient(#000a,#0000);pointer-events:none}
+.top>*{pointer-events:auto}
+.count{flex:1;font-size:13px;color:var(--dim)}
+.ib{width:44px;height:44px;border-radius:22px;background:#0006;display:grid;place-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ib svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bottom{position:absolute;left:0;right:0;bottom:0;padding:40px 16px calc(var(--sb) + 14px);
+  background:linear-gradient(#0000,#000b);pointer-events:none}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:10px;background:var(--acc);color:#fff}
+.tag.drive{background:#2f6df6}
+.name{margin:6px 0 10px;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+#bar{height:22px;display:flex;align-items:center;pointer-events:auto}
+#bar i{display:block;height:3px;width:100%;background:#fff3;border-radius:2px;overflow:hidden}
+#bar b{display:block;height:100%;width:0;background:#fff}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;color:#fff}
+.center svg{width:72px;height:72px;fill:#fffc}
+.spin{width:44px;height:44px;border:4px solid #fff3;border-top-color:#fff;border-radius:50%;margin:0 auto 10px;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.small{font-size:13px;color:#ddd;text-shadow:0 1px 3px #000}
+.side{position:absolute;right:12px;bottom:calc(var(--sb) + 120px);display:grid;gap:12px}
+#toast{position:fixed;left:50%;top:calc(var(--st) + 66px);transform:translateX(-50%);background:#000c;padding:8px 14px;
+  border-radius:12px;font-size:14px;max-width:90vw;transition:opacity .3s;opacity:0;pointer-events:none}
+#toast.on{opacity:1}
+#banner{position:fixed;left:12px;right:12px;top:calc(var(--st) + 64px);background:#2f6df6;color:#fff;border-radius:14px;
+  padding:12px 14px;font-size:14px;font-weight:600;text-align:left}
+
+/* home + settings */
+.panel{position:fixed;inset:0;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:calc(var(--st) + 24px) 20px calc(var(--sb) + 28px)}
+.wrap{max-width:520px;margin:0 auto}
+h1{font-size:40px;line-height:1.05;margin:8px 0 6px;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--dim)}
+.hero{height:200px;position:relative;margin:4px 0 18px}
+.hero span{position:absolute;width:118px;height:180px;border-radius:20px;left:50%;top:10px}
+.hero span:nth-child(1){background:#3b3350;transform:translateX(-20%) rotate(9deg)}
+.hero span:nth-child(2){background:#2f6df6;transform:translateX(-60%) rotate(-3deg)}
+.hero span:nth-child(3){background:var(--acc);transform:translateX(-95%) rotate(-12deg);display:grid;place-items:center}
+.hero span:nth-child(3)::after{content:"";border-left:34px solid var(--bg);border-top:22px solid transparent;border-bottom:22px solid transparent;margin-left:10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{min-height:48px;padding:0 18px;border-radius:14px;background:#2a2633;font-weight:600}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.blue{background:#2f6df6;color:#fff}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.4}
+.go{min-height:58px;font-size:18px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#15131b;border:1px solid var(--line);
+  border-radius:12px;padding:12px;margin:6px 0 10px}
+textarea{min-height:92px;resize:vertical}
+:focus-visible{outline:3px solid #2f6df6;outline-offset:2px}
+.stat{font-size:14px;color:var(--ink);margin:6px 0 10px}
+.stat b{color:var(--acc)}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink)}
+label.chk input{width:22px;height:22px;accent-color:var(--acc)}
+details{color:var(--dim);font-size:14px}
+summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:40px;display:flex;align-items:center}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+code{background:#15131b;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#card.anim{transition:none}.spin{animation-duration:2s}}
+</style>
+</head>
+<body>
+
+<!-- ============ FEED ============ -->
+<div id="stage" class="hide">
+  <div id="card"><video id="v" playsinline webkit-playsinline preload="auto"></video></div>
+  <div class="center" id="mid"></div>
+  <div class="top">
+    <button class="ib" id="homeBtn" aria-label="Library and settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="count" id="count"></div>
+    <button class="ib" id="fitBtn" aria-label="Fill or fit screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="ib" id="muteBtn" aria-label="Mute"><svg viewBox="0 0 24 24" id="muteIco"></svg></button>
+  </div>
+  <div class="side">
+    <button class="ib" id="prevBtn" aria-label="Previous video"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="ib" id="nextBtn" aria-label="Next video"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div class="bottom">
+    <span class="tag" id="tag"></span>
+    <div class="name" id="name"></div>
+    <div id="bar"><i><b id="prog"></b></i></div>
+  </div>
+</div>
+<button id="banner" class="hide">Google Drive sign-in expired — tap to reconnect</button>
+<div id="toast"></div>
+
+<!-- ============ HOME / SETTINGS ============ -->
+<div class="panel" id="home">
+ <div class="wrap">
+  <div class="hero" aria-hidden="true"><span></span><span></span><span></span></div>
+  <h1>Shuffle Reel</h1>
+  <p>Your own videos, shuffled, one after another. Swipe up for the next, down to go back, tap to pause.</p>
+
+  <button class="btn pri wide go" id="startBtn" disabled>Add some videos first</button>
+  <div class="stat" id="totals"></div>
+
+  <div class="box">
+    <h2>From your iPhone Photos</h2>
+    <p>Pick videos from your library. Tip: open <b>Albums → Videos</b> in the picker and drag across to select lots at once.</p>
+    <div class="row">
+      <button class="btn pri" id="pickBtn">Add videos from Photos</button>
+      <button class="btn" id="clearLocal">Clear</button>
+    </div>
+    <input type="file" id="picker" accept="video/*" multiple class="hide">
+    <div class="stat" id="localStat"></div>
+  </div>
+
+  <div class="box">
+    <h2>From Google Drive</h2>
+    <p>Paste one Drive folder link per line. Subfolders are included.</p>
+    <textarea id="folders" placeholder="https://drive.google.com/drive/folders/…"></textarea>
+    <div class="row">
+      <button class="btn blue" id="driveBtn">Connect &amp; load Drive</button>
+      <button class="btn" id="driveOut">Sign out</button>
+    </div>
+    <div class="stat" id="driveStat"></div>
+    <details id="setupBox">
+      <summary>One-time setup: Google Client ID</summary>
+      <p>Google needs to know this app is allowed to read your Drive. You do this once (about 5 minutes) — the README has the step-by-step version.</p>
+      <ol>
+        <li>Go to <code>console.cloud.google.com</code>, create a project.</li>
+        <li>Enable the <b>Google Drive API</b>.</li>
+        <li>OAuth consent screen → External → add yourself as a test user.</li>
+        <li>Credentials → Create OAuth client ID → <b>Web application</b>. Under Authorized JavaScript origins add <code id="origin"></code></li>
+        <li>Paste the Client ID below.</li>
+      </ol>
+      <input type="text" id="clientId" placeholder="1234…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </details>
+  </div>
+
+  <div class="box">
+    <h2>Playback</h2>
+    <label class="chk"><input type="checkbox" id="optAuto" checked> Auto-play the next video when one ends</label>
+    <label class="chk"><input type="checkbox" id="optFill"> Fill the screen (crop sideways videos)</label>
+  </div>
+  <p class="small">Everything stays on your phone. Videos are streamed straight from Photos or Google Drive — nothing is uploaded anywhere.</p>
+ </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const v = $('v'), stage = $('stage'), card = $('card');
+const store = {
+  get(k, d){ try{ const x = localStorage.getItem('sr.'+k); return x == null ? d : JSON.parse(x) }catch{ return d } },
+  set(k, x){ try{ localStorage.setItem('sr.'+k, JSON.stringify(x)) }catch{} }
+};
+
+// ---------- state ----------
+let local = [];            // {type:'local', file, name, url}
+let drive = [];            // {type:'drive', id, name, size}
+let items = [];            // combined
+let deck = [];             // upcoming shuffled indices (pop from end)
+let hist = [], pos = -1;   // watched history for going back
+let loadSeq = 0;
+let driveBlobMode = store.get('blobMode', false); // true if direct streaming is refused
+let token = null, tokenExp = 0, tokenClient = null;
+const blobCache = new Map(); // drive id -> {url, promise}
+
+// ---------- helpers ----------
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), 2600) }
+function mb(n){ return n ? (n/1048576).toFixed(n > 1e8 ? 0 : 1) + ' MB' : '' }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]] } return a }
+function mid(html){ $('mid').innerHTML = html }
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const SPIN = t => '<div class="spin"></div><div class="small">'+(t||'')+'</div>';
+
+function rebuild(){
+  items = local.concat(drive);
+  const cur = hist[pos];
+  hist = []; pos = -1;
+  deck = shuffle(items.map((_, i) => i));
+  if (cur) { const i = items.indexOf(cur); if (i >= 0) { deck = deck.filter(x => x !== i); hist = [i]; pos = 0 } }
+  renderHome();
+}
+function renderHome(){
+  $('localStat').innerHTML = local.length ? '<b>'+local.length+'</b> videos from Photos' : '';
+  $('totals').textContent = items.length ? items.length + ' videos ready' : '';
+  $('startBtn').disabled = !items.length;
+  $('startBtn').textContent = items.length ? (pos >= 0 ? 'Keep watching' : 'Start shuffling') : 'Add some videos first';
+  $('driveOut').classList.toggle('hide', !token);
+}
+
+// ---------- Photos (local files) ----------
+$('pickBtn').onclick = () => $('picker').click();
+$('picker').onchange = e => {
+  const files = [...e.target.files].filter(f => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm)$/i.test(f.name));
+  local = local.concat(files.map(f => ({ type:'local', file:f, name:f.name })));
+  e.target.value = '';
+  rebuild();
+  if (files.length) toast('Added ' + files.length + ' video' + (files.length > 1 ? 's' : ''));
+};
+$('clearLocal').onclick = () => { local.forEach(x => x.url && URL.revokeObjectURL(x.url)); local = []; rebuild() };
+
+// ---------- Google Drive ----------
+$('origin').textContent = location.origin;
+$('clientId').value = store.get('clientId', '');
+$('folders').value = store.get('folders', '');
+if (!$('clientId').value) $('setupBox').open = true;
+$('clientId').onchange = () => { store.set('clientId', $('clientId').value.trim()); tokenClient = null };
+$('folders').onchange = () => store.set('folders', $('folders').value);
+try { const t = JSON.parse(sessionStorage.getItem('sr.tok') || 'null'); if (t && t.exp > Date.now() + 60000) { token = t.v; tokenExp = t.exp } } catch {}
+
+function folderIds(){
+  return [...new Set($('folders').value.split(/[\s,]+/).map(s => {
+    const m = s.match(/folders\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/) || s.match(/^([\w-]{20,})$/);
+    return m && m[1];
+  }).filter(Boolean))];
+}
+function getToken(){
+  return new Promise((res, rej) => {
+    const cid = $('clientId').value.trim();
+    if (!cid) { $('setupBox').open = true; return rej(new Error('Add your Google Client ID first (see one-time setup).')) }
+    if (!window.google || !google.accounts) return rej(new Error('Google sign-in is still loading — try again in a second.'));
+    if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: cid, scope: 'https://www.googleapis.com/auth/drive.readonly', callback: () => {}
+    });
+    tokenClient.callback = r => {
+      if (r.error) return rej(new Error('Google sign-in: ' + r.error));
+      token = r.access_token; tokenExp = Date.now() + (r.expires_in - 60) * 1000;
+      try { sessionStorage.setItem('sr.tok', JSON.stringify({ v: token, exp: tokenExp })) } catch {}
+      $('banner').classList.add('hide');
+      res(token);
+    };
+    tokenClient.error_callback = e => rej(new Error(e.type === 'popup_closed' ? 'Sign-in window closed.' : 'Sign-in failed: ' + e.type));
+    tokenClient.requestAccessToken({ prompt: token ? '' : 'consent' });
+  });
+}
+async function api(path){
+  const r = await fetch('https://www.googleapis.com/drive/v3/' + path, { headers: { Authorization: 'Bearer ' + token } });
+  if (r.status === 401) { token = null; throw new Error('expired') }
+  if (!r.ok) throw new Error('Drive said ' + r.status + ': ' + (await r.text()).slice(0, 140));
+  return r.json();
+}
+async function listFolder(id, out, seen){
+  if (seen.has(id)) return; seen.add(id);
+  let page = '';
+  do {
+    const q = encodeURIComponent(`'${id}' in parents and trashed=false and (mimeType contains 'video/' or mimeType='application/vnd.google-apps.folder')`);
+    const j = await api(`files?q=${q}&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,size)` + (page ? '&pageToken=' + page : ''));
+    for (const f of j.files || []) {
+      if (f.mimeType === 'application/vnd.google-apps.folder') await listFolder(f.id, out, seen);
+      else out.push({ type:'drive', id:f.id, name:f.name, size:+f.size || 0 });
+    }
+    $('driveStat').textContent = 'Scanning… ' + out.length + ' videos found';
+    page = j.nextPageToken;
+  } while (page);
+}
+$('driveBtn').onclick = async () => {
+  store.set('folders', $('folders').value); store.set('clientId', $('clientId').value.trim());
+  const ids = folderIds();
+  if (!ids.length) { $('driveStat').textContent = 'Paste at least one Drive folder link above.'; return }
+  try {
+    if (!token || Date.now() > tokenExp) await getToken();
+    const out = [];
+    $('driveStat').textContent = 'Scanning…';
+    for (const id of ids) await listFolder(id, out, new Set());
+    drive = out; rebuild();
+    $('driveStat').innerHTML = '<b>' + out.length + '</b> videos from ' + ids.length + ' Drive folder' + (ids.length > 1 ? 's' : '');
+  } catch (e) {
+    $('driveStat').textContent = e.message === 'expired' ? 'Sign-in expired — tap Connect again.' : e.message;
+  }
+};
+$('driveOut').onclick = () => {
+  if (token && window.google) google.accounts.oauth2.revoke(token, () => {});
+  token = null; try { sessionStorage.removeItem('sr.tok') } catch {}
+  drive = []; rebuild(); $('driveStat').textContent = 'Signed out.';
+};
+$('banner').onclick = async () => { try { await getToken(); playCurrent() } catch (e) { toast(e.message) } };
+
+// Drive download as a blob (fallback when direct streaming is refused)
+function driveBlob(it, onProgress){
+  let c = blobCache.get(it.id);
+  if (c) return c.promise;
+  c = {};
+  c.promise = (async () => {
+    const r = await fetch('https://www.googleapis.com/drive/v3/files/' + it.id + '?alt=media&supportsAllDrives=true', { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 401) { token = null; throw new Error('expired') }
+    if (!r.ok) throw new Error('Drive ' + r.status);
+    const total = +r.headers.get('content-length') || it.size, reader = r.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress && onProgress(got, total) }
+    const type = r.headers.get('content-type') || 'video/mp4';
+    c.url = URL.createObjectURL(new Blob(parts, { type: type.includes('quicktime') ? 'video/mp4' : type }));
+    return c.url;
+  })();
+  c.promise.catch(() => blobCache.delete(it.id));
+  blobCache.set(it.id, c);
+  // keep memory low: hold at most 3 downloaded videos
+  while (blobCache.size > 3) { const [k, o] = blobCache.entries().next().value; if (o.url) URL.revokeObjectURL(o.url); blobCache.delete(k) }
+  return c.promise;
+}
+
+// ---------- player ----------
+function peekNext(){ if (pos < hist.length - 1) return items[hist[pos + 1]]; return items[deck[deck.length - 1]] }
+function advance(){
+  if (pos < hist.length - 1) { pos++; return true }
+  if (!deck.length) { deck = shuffle(items.map((_, i) => i)); if (deck.length > 1 && deck[deck.length - 1] === hist[pos]) deck.unshift(deck.pop()) }
+  if (!deck.length) return false;
+  hist.push(deck.pop()); pos = hist.length - 1;
+  if (hist.length > 300) { hist.shift(); pos-- }
+  return true;
+}
+async function playCurrent(){
+  const it = items[hist[pos]], seq = ++loadSeq;
+  if (!it) return;
+  $('tag').textContent = it.type === 'drive' ? 'Google Drive' : 'Photos';
+  $('tag').className = 'tag' + (it.type === 'drive' ? ' drive' : '');
+  $('name').textContent = it.name.replace(/\.[^.]+$/, '');
+  $('count').textContent = items.length + ' videos · shuffled';
+  $('prog').style.width = '0';
+  mid(SPIN());
+  let src;
+  if (it.type === 'local') src = it.url || (it.url = URL.createObjectURL(it.file));
+  else {
+    if (!token || Date.now() > tokenExp) { $('banner').classList.remove('hide'); mid(''); return }
+    const cached = blobCache.get(it.id);
+    if (cached && cached.url) src = cached.url;
+    else if (!driveBlobMode) src = 'https://www.googleapis.com/drive/v3/files/' + it.id + '?alt=media&supportsAllDrives=true&access_token=' + encodeURIComponent(token);
+    else {
+      try { src = await driveBlob(it, (g, t) => seq === loadSeq && mid(SPIN('Loading ' + mb(g) + (t ? ' of ' + mb(t) : '')))) }
+      catch (e) { if (seq !== loadSeq) return; return failed(it, e.message) }
+    }
+  }
+  if (seq !== loadSeq) return;
+  v.dataset.direct = (it.type === 'drive' && src.startsWith('https:')) ? '1' : '';
+  v.src = src;
+  v.play().then(() => mid('')).catch(err => { if (seq === loadSeq && err.name === 'NotAllowedError') mid(ICON_PLAY) });
+}
+function failed(it, why){
+  if (why === 'expired') { $('banner').classList.remove('hide'); mid(''); return }
+  toast('Skipped "' + it.name + '" — can’t play here');
+  setTimeout(() => go(1), 400);
+}
+v.addEventListener('error', () => {
+  const it = items[hist[pos]]; if (!it || !v.getAttribute('src')) return;
+  if (v.dataset.direct) { driveBlobMode = true; store.set('blobMode', true); return playCurrent() }
+  failed(it, '');
+});
+v.addEventListener('playing', () => { mid(''); prefetch() });
+v.addEventListener('waiting', () => mid(SPIN()));
+v.addEventListener('timeupdate', () => { if (v.duration) $('prog').style.width = (v.currentTime / v.duration * 100) + '%' });
+v.addEventListener('ended', () => { if ($('optAuto').checked) go(1); else { v.currentTime = 0; v.play() } });
+function prefetch(){
+  const n = peekNext();
+  if (n && n.type === 'drive' && driveBlobMode && token) driveBlob(n).catch(() => {});
+}
+
+// swipe transition
+let busy = false;
+function go(dir){
+  if (busy || !items.length) return;
+  if (dir > 0 ? !advance() : pos <= 0) { if (dir < 0) toast('That’s the first one'); settle(); return }
+  if (dir < 0) pos--;
+  busy = true;
+  card.classList.add('anim');
+  card.style.transform = `translateY(${dir > 0 ? -100 : 100}%)`;
+  setTimeout(() => {
+    v.pause();
+    card.classList.remove('anim');
+    card.style.transform = `translateY(${dir > 0 ? 100 : -100}%)`;
+    playCurrent();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      card.classList.add('anim'); card.style.transform = 'translateY(0)';
+      setTimeout(() => busy = false, 260);
+    }));
+  }, 230);
+}
+function settle(){ card.classList.add('anim'); card.style.transform = 'translateY(0)' }
+function togglePlay(){
+  if (v.paused) v.play().then(() => mid('')).catch(() => mid(ICON_PLAY)); else { v.pause(); mid(ICON_PLAY) }
+}
+
+// gestures
+let sy = 0, dy = 0, t0 = 0, down = false;
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button,#bar')) return;
+  down = true; sy = e.clientY; dy = 0; t0 = Date.now(); card.classList.remove('anim');
+});
+stage.addEventListener('pointermove', e => { if (!down || busy) return; dy = e.clientY - sy; card.style.transform = `translateY(${dy}px)` });
+stage.addEventListener('pointerup', () => {
+  if (!down) return; down = false;
+  const fast = Math.abs(dy) > 30 && Date.now() - t0 < 250;
+  if (dy < -90 || (fast && dy < 0)) go(1);
+  else if (dy > 90 || (fast && dy > 0)) go(-1);
+  else { settle(); if (Math.abs(dy) < 8) togglePlay() }
+});
+stage.addEventListener('pointercancel', () => { down = false; settle() });
+let wheelLock = 0;
+stage.addEventListener('wheel', e => { if (Date.now() < wheelLock || Math.abs(e.deltaY) < 20) return; wheelLock = Date.now() + 600; go(e.deltaY > 0 ? 1 : -1) }, { passive: true });
+document.addEventListener('keydown', e => {
+  if (stage.classList.contains('hide')) return;
+  if (e.key === 'ArrowDown' || e.key === 'j') go(1);
+  else if (e.key === 'ArrowUp' || e.key === 'k') go(-1);
+  else if (e.key === ' ') { e.preventDefault(); togglePlay() }
+  else if (e.key === 'm') $('muteBtn').click();
+  else if (e.key === 'Escape') $('homeBtn').click();
+});
+$('bar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); if (v.duration) v.currentTime = (e.clientX - r.left) / r.width * v.duration };
+$('nextBtn').onclick = () => go(1);
+$('prevBtn').onclick = () => go(-1);
+
+// controls
+function muteIcon(){
+  $('muteIco').innerHTML = v.muted
+    ? '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/>'
+    : '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>';
+}
+$('muteBtn').onclick = () => { v.muted = !v.muted; muteIcon() };
+$('optAuto').checked = store.get('auto', true);
+$('optFill').checked = store.get('fill', false);
+$('optAuto').onchange = () => store.set('auto', $('optAuto').checked);
+$('optFill').onchange = () => { store.set('fill', $('optFill').checked); stage.classList.toggle('fill', $('optFill').checked) };
+stage.classList.toggle('fill', $('optFill').checked);
+$('fitBtn').onclick = () => { $('optFill').checked = !$('optFill').checked; $('optFill').onchange() };
+muteIcon();
+
+$('startBtn').onclick = () => {
+  if (!items.length) return;
+  $('home').classList.add('hide'); stage.classList.remove('hide');
+  if (pos < 0) advance();
+  if (v.getAttribute('src') && items[hist[pos]] && !v.ended) v.play().catch(() => mid(ICON_PLAY));
+  else playCurrent();
+};
+$('homeBtn').onclick = () => { v.pause(); stage.classList.add('hide'); $('home').classList.remove('hide'); renderHome() };
+document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause() });
+
+renderHome();
+}
+</script>
+</body>
+</html>
